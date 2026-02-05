@@ -1,5 +1,5 @@
 ---
-title: "Weather Impact Analysis"
+title: "Analysis of Weather Event Types on Population Health and Economic Outcomes"
 author: "AM"
 date: "2026-02-05"
 output: html_document
@@ -13,6 +13,9 @@ library(ggplot2)
 ```
 
 # Synopsis
+The following analysis examines different weather event types and their effects on population health and economic damage. There were over 900 weather event types initially reported in this data - this report focuses only on the top 15, since these comprise over 90% of all recorded weather events. The outcome of interest for population health was a composite outcome of weighted fatalities and injuries, with fatalities arbitrarily weighted 10 times as much as injuries. The outcome of interest for economic damage was a composite outcome of property damage and crop damage summed together.
+
+After completing the analysis, we see that tornados are associated with the highest negative population health outcome, whereas floods are clearly associated with the highest amount of economic damage for an event type.
 
 # Data Processing
 
@@ -65,7 +68,7 @@ meaninj <- mean(df$INJURIES, na.rm = TRUE)
 medianinj <- median(df$INJURIES, na.rm = TRUE)
 ```
 
-```{r, echo = FALSE}
+```{r}
 dftemp <- df %>% filter(FATALITIES > 1 | INJURIES > 1) %>% summarize(meanfat = mean(FATALITIES, na.rm = TRUE),
                                                                medianfat = median(FATALITIES, na.rm = TRUE),
                                                                meaninj = mean(INJURIES, na.rm = TRUE),
@@ -82,11 +85,13 @@ In order to give an estimation on the effect of weather events on population hea
 
 ```{r}
 #Creating the health outcome
-df <- df %>% mutate(healthoutcome = FATALITIES * 10 + INJURIES)
+fatweight <- 10
+
+df <- df %>% mutate(healthoutcome = FATALITIES * fatweight + INJURIES)
 ```
 
 Additionally, for the economic outcome, we see outcomes for property damage (PROPDMG) and crop damage (CROPDMG). Each of these outcomes has an associated variable (PROPDMGEXP, CROPDMGEXP) that gives the magnitude of the property damage (in thousands, millions, or billions). The data dictionary only specifies "K", "M", and "B" as valid magnitude identifers. There are various other entries in PROPDMGEXP and CROPDMGEXP that are not these 3 valid identifers - some include lowercase versions, such as "k" and "m", whereas others include just numbers. The lowercase versions of the three identifiers were likely entry errors and were intended to be their uppercase versions and will be treated as such. However, it is not possible to determine with any certainty what the number entries are intended for, and these will instead be treated as NA values. Tables for PROPDMGEXP and CROPDMGEXP are shown below:
-```{r, echo = FALSE}
+```{r}
 table(df$PROPDMGEXP)
 
 table(df$CROPDMGEXP)
@@ -118,21 +123,28 @@ df <- df %>% mutate(econoutcome = prop + crop)
 We'll first look at population health outcomes by event type.
 
 ```{r}
-ggplot(data = df, aes(x = reorder(EVTYPE, -healthoutcome), y = healthoutcome)) + 
+ggplot(data = df, aes(x = reorder(EVTYPE, -healthoutcome), y = healthoutcome, fill = EVTYPE)) + 
   stat_summary(fun = mean, geom = "bar") +
-  xlab("Event Type") +
+  xlab("Weather event Type") +
   ylab("Average Composite Adverse Health Events") +
   labs(title = "Composite Adverse Health Effects by Event Type",
-       caption = "This graph shows the average adverse composite health events (weighted fatalities and injuries) by different Event types ") +
+       caption = "This graph shows the average adverse composite health events (weighted fatalities and injuries) by different weather event types ") +
   theme_minimal() +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1,vjust = 1))
+  theme(axis.text.x = element_text(angle = 45, hjust = 1,vjust = 1),
+        legend.position = "none")
 ```
 We'll now look at economic outcomes by event type.
 
 ```{r}
-ggplot(data = df %>% filter(!is.na(econoutcome)), aes(x = reorder(EVTYPE, -econoutcome), y = econoutcome)) + 
+ggplot(data = df %>% filter(!is.na(econoutcome)), aes(x = reorder(EVTYPE, -econoutcome), y = econoutcome,
+                                                      fill = EVTYPE)) + 
   stat_summary(fun = mean, geom = "bar") +
+  xlab("Weather Event Type") +
+  ylab("Average Economic Cost") +
+  labs(title = "Average Economic Cost by Weather Event Type",
+       caption = "This graph shows the average adverse composite economic events (property and crop damage) by different Weather event types") +
   theme_minimal() +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1,vjust = 1))
+  theme(axis.text.x = element_text(angle = 45, hjust = 1,vjust = 1),
+        legend.position = "none")
 ```
 
